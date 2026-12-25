@@ -7,6 +7,8 @@
 - IPA：[dist/P4CAN-v3.17.3-wifi-hybrid-unsigned.ipa](dist/P4CAN-v3.17.3-wifi-hybrid-unsigned.ipa)（约 320 KB，未签名 arm64，iOS 15+）
 - SHA-256：`9f777d1392b89211137a58d1763fd98829e0ecf42ab9846d49b27f671ded05a9`
 
+> 为什么不换成 v99 release 里的官方 iOS 4.0.07？该 IPA（SHA-256 `6cfbd2f0…72127`）内的 `index.html` 是 1.66 MB 的「iOS 交互预览」：标题注明“所有数据和操作均为离线模拟”，全文没有 `messageHandlers` / `window.webkit` / `fetch`，无法驱动任何真实设备。故仍以功能完整的原作者 3.17.1 为底，用 v99 固件自身 WiFi 后台补齐新功能。
+
 ## 界面截图
 
 | 原版首页 + Wi-Fi 状态行 | Wi-Fi 地址设置（在原版链路卡片内展开） |
