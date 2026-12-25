@@ -1,3 +1,5 @@
+> **4.0 新版（官方 UI147 重设计 + Android + Wi-Fi 数据通道）**: [p4can-bluetooth-v4-hybrid / v4.0.8-ui147-wifi](https://github.com/Xingheee/p4can-bluetooth-v4-hybrid/releases/tag/v4.0.8-ui147-wifi)
+
 # P4-CAN Bluetooth App · Wi-Fi Hybrid（基于原作者 3.17.1）
 
 这份产物**不是另写的车控 App**：它直接以原作者 baicyber 的 P4Bluetooth `3.17.1` IPA 为底，保留原有的五项菜单、原始 HTML 页面、原始 BLE `P4Link` 和全部原生桥接逻辑。增加了「Wi-Fi 加速通道」与「固件 WiFi 后台完整功能入口」。
