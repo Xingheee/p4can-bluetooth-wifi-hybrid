@@ -1,4 +1,4 @@
-> **4.0 新版（官方 UI147 重设计 + Android + Wi-Fi 数据通道）**: [p4can-bluetooth-v4-hybrid / v4.0.8-ui147-wifi](https://github.com/Xingheee/p4can-bluetooth-v4-hybrid/releases/tag/v4.0.8-ui147-wifi)
+> **4.0 新版（官方 UI147 重设计 + Android + Wi-Fi 数据通道）**: [p4can-bluetooth-v4-hybrid / v4.0.9-capybara](https://github.com/Xingheee/p4can-bluetooth-v4-hybrid/releases/tag/v4.0.9-capybara)
 
 # P4-CAN Bluetooth App · Wi-Fi Hybrid（基于原作者 3.17.1）
 
