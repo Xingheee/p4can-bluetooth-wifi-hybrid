@@ -33,6 +33,14 @@ CSS = r'''
 .link-card .p4wifi-row button{min-height:44px;flex:0 0 auto;padding:0 14px}
 .link-card .p4wifi-editor .hint{margin-top:7px}
 @media(prefers-reduced-motion:reduce){.link-card .p4wifi-link,.link-card .p4wifi-editor{transition:none}}
+
+/* ── Embedded firmware Wi-Fi dashboard (Web-only v99 features) ───────────── */
+.p4fw-overlay{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;background:var(--bg);color:var(--fg)}
+.p4fw-overlay[hidden]{display:none!important}
+.p4fw-bar{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;padding:env(safe-area-inset-top) 10px 0;background:var(--nav);border-bottom:1px solid var(--line)}
+.p4fw-bar strong{font-size:14px;font-weight:650;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.p4fw-bar button{min-height:40px;padding:4px 12px;font-size:13px;flex:0 0 auto}
+.p4fw-overlay iframe{flex:1 1 auto;width:100%;min-height:0;border:0;background:#fff}
 </style>
 </head>'''
 
@@ -128,6 +136,43 @@ $('p4wifiHost').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') { event.preventDefault(); p4wifiSetHost(); }
 });
 
+// ── 固件 Wi-Fi 后台：让 v99 固件网页独有的功能也能在 App 内使用 ────────
+const P4FW_FALLBACK_HOST = '192.168.4.1';
+function p4fwDashboardURL() {
+  const host = String((p4wifiState && p4wifiState.host) || P4FW_FALLBACK_HOST)
+    .replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  return 'http://' + host + '/';
+}
+function p4fwOpenPage() {
+  const overlay = $('p4fwOverlay'), frame = $('p4fwFrame');
+  if (!overlay || !frame) return;
+  frame.src = p4fwDashboardURL();
+  overlay.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $('p4fwClose').focus({preventScroll: true});
+}
+function p4fwClosePage() {
+  const overlay = $('p4fwOverlay'), frame = $('p4fwFrame');
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  frame.src = 'about:blank';
+  document.body.style.overflow = '';
+  $('p4fwOpen').focus({preventScroll: true});
+}
+function p4fwReloadPage() {
+  const frame = $('p4fwFrame');
+  if (!frame) return;
+  const url = p4fwDashboardURL();
+  frame.src = 'about:blank';
+  setTimeout(() => { frame.src = url; }, 40);
+}
+$('p4fwOpen').onclick = p4fwOpenPage;
+$('p4fwClose').onclick = p4fwClosePage;
+$('p4fwReload').onclick = p4fwReloadPage;
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('p4fwOverlay').hidden) p4fwClosePage();
+});
+
 function bridgeFetch(path, opts) {
   return ble(async () => {
     if (!state || !state.connected) throw new Error('先连接 P4');
@@ -149,6 +194,25 @@ function bridgeFetch(path, opts) {
   });
 }'''
 
+FW_CARD = '''  <section class="card" id="p4fwCard">
+    <h2>固件网页功能<span class="tag">Wi-Fi 后台</span></h2>
+    <div class="hint">方向盘 / 座椅加热、遥控器 55 项动作、原车帧学习回放、盲区氛围灯、LAB 抓包与非凡功能等固件 WiFi 后台能力。</div>
+    <div class="btns"><button type="button" class="primary" id="p4fwOpen">打开固件 WiFi 后台</button></div>
+    <div class="hint">使用固件自带的完整页面：需手机加入 P4-CAN 热点或同一局域网。原版 App 的蓝牙功能与仪表 UI 不变。</div>
+  </section>
+'''
+
+FW_OVERLAY = '''<div class="p4fw-overlay" id="p4fwOverlay" role="dialog" aria-modal="true" aria-labelledby="p4fwBarTitle" hidden>
+  <div class="p4fw-bar">
+    <button id="p4fwClose" type="button" class="ghost">完成</button>
+    <strong id="p4fwBarTitle">固件 Wi-Fi 后台</strong>
+    <button id="p4fwReload" type="button">刷新</button>
+  </div>
+  <iframe id="p4fwFrame" title="固件 Wi-Fi 后台完整功能" src="about:blank"></iframe>
+</div>
+
+'''
+
 INIT = '''p4wifiRender();
 p4wifiProbe();
 setInterval(() => { if (!document.hidden) p4wifiProbe(); }, 3500);'''
@@ -165,6 +229,15 @@ def main() -> None:
     text = SRC.read_text()
     before = hashlib.sha256(text.encode()).hexdigest()
     text = replace_one(text, "</style>\n</head>", CSS, "style anchor")
+    # Let our same-origin-less local page embed the firmware dashboard (served by
+    # the P4 over HTTP). No other CSP relaxation is needed: all API requests are
+    # still made by the native URLSession bridge, not fetch().
+    text = replace_one(
+        text,
+        "content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:\"",
+        "content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src http: https:\"",
+        "CSP frame-src",
+    )
     text = replace_one(
         text,
         '''    <div class="btns">
@@ -176,6 +249,10 @@ def main() -> None:
         HTML,
         "link card",
     )
+    text = replace_one(text, '  <div class="panel" id="p-net">\n',
+                       '  <div class="panel" id="p-net">\n' + FW_CARD, "maintenance card")
+    text = replace_one(text, '\n<dialog id="quickEditor"',
+                       '\n' + FW_OVERLAY + '<dialog id="quickEditor"', "firmware overlay")
     start = text.index("function bridgeFetch(path, opts) {")
     end = text.index("\n}", start) + 2
     text = text[:start] + JS + text[end:]

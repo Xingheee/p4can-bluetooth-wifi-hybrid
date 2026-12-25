@@ -4,6 +4,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / 'web' / 'index.html').as_uri()
+V99 = Path(os.environ.get('P4FW_DASHBOARD_HTML', '/tmp/p4v99-dashboard-from-bin.html'))
 CHROME = os.environ.get('CHROME_PATH', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
 
 INIT = r'''
@@ -55,10 +56,12 @@ INIT = r'''
 def main():
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=CHROME, headless=True)
-        page = browser.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=3)
+        page = browser.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=3, is_mobile=True)
         errors = []
         page.on('pageerror', lambda err: errors.append(str(err)))
         page.add_init_script(INIT)
+        if V99.exists():
+            page.route('http://127.0.0.1:8080/', lambda route: route.fulfill(status=200, content_type='text/html; charset=utf-8', body=V99.read_bytes()))
         page.goto(HTML)
         page.wait_for_timeout(2500)
 
@@ -108,6 +111,35 @@ def main():
         page.wait_for_timeout(200)
         assert page.evaluate('window.__bleCount') == before_ble, 'HTTP error incorrectly fell back to BLE'
         page.evaluate("window.__wifiMode = 'wifi'")
+
+        # Cluster data APIs go through the same WiFi-first bridge (cluster UI untouched)
+        before_ble = page.evaluate('window.__bleCount')
+        before_wifi = page.evaluate('window.__wifiFetchCount')
+        page.evaluate("Promise.all([bridgeGet('/api/nag/stats'), bridgeGet('/api/snapshot?groups=home-fast'), bridgeGet('/api/preheat/stats')])")
+        assert page.evaluate('window.__wifiFetchCount') == before_wifi + 3, 'cluster APIs did not use WiFi'
+        assert page.evaluate('window.__bleCount') == before_ble, 'cluster APIs unexpectedly used BLE'
+
+        # Web-only firmware features: the in-app firmware dashboard entry and iframe overlay
+        page.locator('[data-tab="net"]').click()
+        page.wait_for_timeout(200)
+        assert page.locator('#p4fwCard').is_visible(), 'firmware web card missing'
+        page.locator('#p4fwCard').screenshot(path=str(ROOT / 'docs' / 'patched-web-features-card.png'))
+        if V99.exists():
+            page.evaluate("p4wifiState.host = '127.0.0.1:8080'")
+            page.locator('#p4fwOpen').click()
+            page.wait_for_timeout(300)
+            assert page.locator('#p4fwOverlay').is_visible(), 'firmware dashboard overlay did not open'
+            assert page.locator('#p4fwFrame').get_attribute('src') == 'http://127.0.0.1:8080/', 'dashboard URL uses wrong host'
+            frame = page.frame_locator('#p4fwFrame')
+            frame.locator('#bottomNav .navbtn').first.wait_for(timeout=5000)
+            assert frame.locator('#bottomNav .navbtn').count() == 6, 'v99 dashboard tabs did not load in iframe'
+            print('firmware dashboard nav:', frame.locator('#bottomNav').inner_text().replace('\n',' | '))
+            print('iframe innerWidth', frame.locator('body').evaluate('(b)=>window.innerWidth'), 'docW', frame.locator('body').evaluate('(b)=>document.documentElement.scrollWidth'), 'app', frame.locator('body').evaluate('(b)=>{const a=document.querySelector(".app");return a?JSON.stringify(a.getBoundingClientRect()):null}'))
+            page.locator('#p4fwClose').click()
+            page.wait_for_timeout(100)
+            assert not page.locator('#p4fwOverlay').is_visible(), 'firmware dashboard overlay did not close'
+        else:
+            print('SKIP v99 dashboard iframe check (fixture not found)')
 
         # Original navigation still intact
         page.locator('[data-tab="device"]').click()

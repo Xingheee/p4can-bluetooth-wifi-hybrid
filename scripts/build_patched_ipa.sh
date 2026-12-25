@@ -4,7 +4,7 @@
 # only one LC_LOAD_DYLIB command, the HTML additions and Info.plist keys change.
 #
 # Usage: scripts/build_patched_ipa.sh ["/path/to/P4-CAN-v3.17.1.ipa"]
-# Output: dist/P4CAN-v3.17.2-wifi-hybrid-unsigned.ipa (+ .sha256)
+# Output: dist/P4CAN-v3.17.3-wifi-hybrid-unsigned.ipa (+ .sha256)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -12,7 +12,7 @@ IPA="${1:-$HOME/Downloads/P4-CAN-v3.17.1 (1).ipa}"
 OUTDIR="$ROOT/dist"
 WORK="$ROOT/build/work"
 APP="$WORK/Payload/P4Bluetooth.app"
-OUT="$OUTDIR/P4CAN-v3.17.2-wifi-hybrid-unsigned.ipa"
+OUT="$OUTDIR/P4CAN-v3.17.3-wifi-hybrid-unsigned.ipa"
 
 if [[ ! -f "$IPA" ]]; then
   echo "original IPA not found: $IPA" >&2
@@ -57,8 +57,8 @@ chmod +x "$APP/Frameworks/P4WiFiBridge.framework/P4WiFiBridge"
 
 echo "== extend Info.plist =="
 PB=/usr/libexec/PlistBuddy
-$PB -c "Set :CFBundleShortVersionString 3.17.2" "$APP/Info.plist"
-$PB -c "Set :CFBundleVersion 44" "$APP/Info.plist"
+$PB -c "Set :CFBundleShortVersionString 3.17.3" "$APP/Info.plist"
+$PB -c "Set :CFBundleVersion 45" "$APP/Info.plist"
 $PB -c "Add :NSAppTransportSecurity dict" "$APP/Info.plist"
 $PB -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$APP/Info.plist"
 $PB -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" "$APP/Info.plist"

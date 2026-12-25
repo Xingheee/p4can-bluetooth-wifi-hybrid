@@ -1,29 +1,33 @@
 # P4-CAN Bluetooth App · Wi-Fi Hybrid（基于原作者 3.17.1）
 
-这份产物**不是另写的车控 App**：它直接以原作者 baicyber 的 P4Bluetooth `3.17.1` IPA 为底，保留原有的五项菜单、原始 HTML 页面、原始 BLE `P4Link` 和全部原生桥接逻辑。仅增加了「Wi-Fi 加速通道」。
+这份产物**不是另写的车控 App**：它直接以原作者 baicyber 的 P4Bluetooth `3.17.1` IPA 为底，保留原有的五项菜单、原始 HTML 页面、原始 BLE `P4Link` 和全部原生桥接逻辑。增加了「Wi-Fi 加速通道」与「固件 WiFi 后台完整功能入口」。
 
 - 原始版本：`3.17.1 (43)`，`local.p4can.bluetooth`
-- 修改后版本：**`3.17.2 (44)`**（同一 bundle id；安装会替换原版）
-- IPA：[dist/P4CAN-v3.17.2-wifi-hybrid-unsigned.ipa](dist/P4CAN-v3.17.2-wifi-hybrid-unsigned.ipa)（319 KB，未签名 arm64，iOS 15+）
-- SHA-256：`088b2a86773bdd85769cebeb6f60aa7db731a8d376fb70369d4210fec68ef467`
+- 修改后版本：**`3.17.3 (45)`**（同一 bundle id；安装会替换原版）
+- IPA：[dist/P4CAN-v3.17.3-wifi-hybrid-unsigned.ipa](dist/P4CAN-v3.17.3-wifi-hybrid-unsigned.ipa)（约 320 KB，未签名 arm64，iOS 15+）
+- SHA-256：`9f777d1392b89211137a58d1763fd98829e0ecf42ab9846d49b27f671ded05a9`
 
-## 两项界面截图
+## 界面截图
 
 | 原版首页 + Wi-Fi 状态行 | Wi-Fi 地址设置（在原版链路卡片内展开） |
 |---|---|
 | ![patched home](docs/patched-home.png) | ![wifi settings](docs/patched-wifi-settings.png) |
 
-> 截图是 `web/index.html` 在 Chromium 中、用模拟的原生消息桥呈现的结果（iOS 模拟器不能运行原作者 arm64 真机二进制）。实际 App 会在原版 `WKWebView` 里加载同一页面，原版样式变量、五标签 Dock 与卡片顺序都保留。没有真机 BLE 或 iOS WKWebView 验证。
+| 固件网页功能卡片 | 固件 WiFi 后台（App 内 iframe，v99 页面） |
+|---|---|
+| ![firmware web card](docs/patched-web-features-card.png) | ![firmware dashboard](docs/patched-firmware-dashboard.png) |
+
+> 截图是 `web/index.html` 在 Chromium 中、用模拟的原生消息桥呈现的结果（iOS 模拟器不能运行原作者 arm64 真机二进制）。固件后台截图用从用户提供的 v99 full.bin 内解压出的真实 `INDEX_HTML_GZ` 页面作 iframe，并把 host 指向本地服务。实际 App 会在原版 `WKWebView` 里加载同一页面；没有真机 BLE 或 iOS WKWebView 验证。
 
 ## 改了什么
 
 ### 1. 原版功能/菜单不动
 
-- **五个菜单、菜单顺序、卡片顺序、原版 BLE 连接与扫描逻辑都没有改。** 仅在首页已有的「链路」card 里追加一行 Wi-Fi 状态和可折叠的地址编辑区。
+- **五个菜单、菜单顺序与原有卡片顺序不变，原版 BLE 连接与扫描逻辑没有改。** 首页「链路」card 内追加 Wi-Fi 状态和可折叠编辑区；维护页顶部追加一张「固件网页功能」卡片；全局新增一个 Wi-Fi 后台 overlay。
 - 原版 `P4Bluetooth` 原生二进制代码本体未重新实现。唯一改动是一条 `LC_LOAD_DYLIB`（指向新增的 `P4WiFiBridge.framework`）＋ Info.plist。
-- 原版 `index.html` 只做了几处**追加**：WiFi 行/编辑区、`p4wifi*` CSS/JS、`bridgeFetch` 的 WiFi 优先分支、BLE 连接后的一次状态钩子。五项菜单与页面结构没有移动。
+- 原版 `index.html` 的主体保持：五菜单、卡片顺序和原版控件都在。改动为 WiFi 行/编辑区、`p4wifi*` CSS/JS、`bridgeFetch` 的 WiFi 优先分支、BLE 连接后状态钩子、维护页顶部 `固件网页功能` 卡片和全屏固件后台 iframe；原 CSP 的 content 末尾追加 `frame-src http: https:`（允许内嵌固件后台）。
 - 原版 `index.html` SHA-256（基线）：`9aa5c347e0e3fb746c9fa1678d866acbbd2438477b3b33f9278308e64e55a0b6`
-- 修改后 `web/index.html` SHA-256：`670911cdcf68feb5c38b930667006f27732c5eba15178a15c67e1797d4fbe970`
+- 修改后 `web/index.html` SHA-256：`292c09234e05287e1bc92bcde0115e9aaddad4a13929f4bfca88b12b18a1d773`
 - 原版二进制 SHA-256（基线）：`2a351d74ccddbba54568c5cc5eeeba87d0c7fe91f63e2e2d7ad7aa73d41bcc0d`
 
 ### 2. 加入同时连接、Wi-Fi 优先的 WiFi 通道
@@ -40,12 +44,26 @@
 
 ### 3. UI
 
-只在原版风格内做扩展，不改菜单和布局：
+只在原版风格内做扩展，不改已有菜单与布局：
 
 - 沿用原版 CSS 变量、玻璃层、圆角、字号和 `.dot` 状态点；新行补了 44pt 输入/按钮、16px 输入字号（避免 iOS 自动放大）、`aria-expanded`/`aria-controls`/`aria-live`。
 - 折叠式编辑区默认收起；点「设置」展开地址输入，再点「收起」。
 - 新增行的文案写明：WiFi 与蓝牙同时连接；两者都有时优先 WiFi，失败自动切回蓝牙。
-- 所有原有 tab 切换、控制页、设备页、按键页、维护页均未改变 DOM 结构。
+- 原有 tab 切换、控制页、设备页、按键页、维护页控件与布局未改；只新增了上述维护页卡片和全局 Wi-Fi 后台 overlay。
+
+### 4. 固件 WiFi 后台专属功能整合（v3.17.3）
+
+- 从用户提供的 v99 full.bin 应用中解包到真实固件网页（`INDEX_HTML_GZ`；880 KB，六页：首页 / 控制 / 蓝牙设备 / 实验 / 非凡 / 设置），并核对了最新固件实际带有的接口，例如：
+  - 21 款方向盘 / 后排座椅加热（`/api/climateheat/*`）
+  - 遥控器 55 项动作、原车帧学习回放、盲区提醒氛围灯（`/api/sy910/*` 等）
+  - LAB 抓包、驾驶员监测抓包、R79 / Mode H / 召唤心跳 / 自动变道等研究工具（`/api/lab/*`、`/api/researchcapture/*`、`/api/drivermonitor/*`、`/api/capture/*`）
+  - 非凡功能页（`/api/fflab`、`/api/ffsnapshot`、`/api/ffrules`）、S3XY/遥控器设备管理、连续 AP、CAN GPIO、诊断等
+- **App 内入口**：原版「维护」页顶部新增 `固件网页功能` 卡片，按钮「打开固件 WiFi 后台」。点击后用 App 内全屏 iframe 加载 `http://<WiFi host>/`，即固件自己提供的完整网页界面（不是本地旧副本），所以这些 App 原本没有的功能都能在原版 App 里直接使用。
+- 固件后台页面内自带 6 个页面/全部表单与功能；它使用自己的 same-origin HTTP API，只有 WiFi 可用时才能加载。顶部有 App 自己加的「完成 / 刷新」栏，可随时退回原版 App 页面。
+- **没有修改仪表**：cluster 的 DOM、CSS、样式选择、布局编辑、全屏交互与功能代码完全没动。只新增了 WiFi/iframe 相关 CSS（全部 `.p4fw-*` 作用域）和一个固定覆盖层。
+- **仪表数据 WiFi 优先**：cluster 使用的 `/api/nag/stats`（速度）、`/api/snapshot?groups=home-fast`（CAN/状态）、`/api/preheat/stats`（温度）都经 `bridgeGet → bridgeFetch`；bridgeFetch 在 `p4wifiState.reachable` 时走 WiFi。真实 App 上如果 WiFi 可用就优先 WiFi 获取仪表数据；BLE 仍承载 BLE-only 的 `/api/state` 等。回归脚本断言了这三条 cluster 取数全部走 WiFi 且不走 BLE。
+- 由于固件后台页面直接从设备加载，**不额外打包 880KB 网页**；旧固件也可以打开各自原有的后台页面。v99 的六个导航页（首页 / 控制 / 蓝牙设备 / 实验 / 非凡 / 设置）在测试中确认可控加载。
+- 截图：「固件网页功能」卡片 + Chromium 中加载真实 v99 后台 iframe（模拟 host）。真机上 iframe 的 WebKit viewport 与头部布局仍需实测。
 
 ## 技术实现（为什么功能仍然用原版）
 
@@ -72,7 +90,7 @@ cd p4can-bluetooth-wifi
 python3 scripts/patch_html.py src/index.original.html web/index.html
 scripts/build_framework.sh
 scripts/build_patched_ipa.sh "/Users/wangyuchen/Downloads/P4-CAN-v3.17.1 (1).ipa"
-# → dist/P4CAN-v3.17.2-wifi-hybrid-unsigned.ipa + .sha256
+# → dist/P4CAN-v3.17.3-wifi-hybrid-unsigned.ipa + .sha256
 ```
 
 `build_patched_ipa.sh` 会验证原始 `index.html` 哈希与版本；`scripts/build_framework.sh` 用 `iphoneos` SDK、arm64、iOS 15.0 编译框架；然后用 LIEF 在主二进制加一条 `LC_LOAD_DYLIB`，并把 `P4WiFiBridge.framework` 放到 `Payload/P4Bluetooth.app/Frameworks/`。
@@ -92,17 +110,19 @@ IPA 是**未签名**包。用 AltStore / Sideloadly / zsign 按自己的 Apple I
 | 原生传输测试 `tests/main.m` | **P4WiFiTransportSmoke: all assertions passed**：正常 host → probe 可达 → `/api/profile/status` GET 返回 JSON；错误 host → probe offline → fetch 返回 `via:"ble"`；非法 host/路径/method 拒绝 |
 | swizzle 测试 `tests/injector_test.m` | **P4WiFiInjectorSmoke: all assertions passed**：假 `_TtC11P4Bluetooth15PanelController` 的方法被 swizzle，`/wifi/status` 被接收，非 WiFi 路径仍落到原实现 |
 | 页面 smoke `tests/page_smoke.py`（Chromium headless + 模拟原生桥） | **PAGE_SMOKE_OK**：原版 5 tab 正常切换；WiFi 状态行渲染「可用，优先使用」；`bridgeFetch` 走 WiFi 而不走 BLE；`via:"ble"` 时回落到原 BLE 路由一次；HTTP error 不回落；编辑器/保存地址工作；page error 0 条 |
+| 页面 smoke · v99 固件 iframe（同脚本；`P4FW_DASHBOARD_HTML` 指向从 full.bin 解包的网页） | **PAGE_SMOKE_OK**：iframe 加载真实 v99 页面，6 个固件导航（首页 / 控制 / 蓝牙设备 / 实验 / 非凡 / 设置）可见，完成按钮关闭 overlay；top 页面仍 5 个原版 tab、page error 0 |
+| 页面 smoke · cluster 数据 WiFi 优先 | `bridgeGet('/api/nag/stats')`、`bridgeGet('/api/snapshot?groups=home-fast')`、`bridgeGet('/api/preheat/stats')` 全部经 WiFi，BLE 计数不变；cluster 代码未改 |
 | HTML 语法 | Node `new Function` 解析 original 与 patched 脚本均通过；五个 `data-tab` 与 nav 数为 5；8 个 `p4wifi*` id 唯一 |
-| Packaging | `unzip -tq` 通过；IPA 319 KB；Info.plist 3.17.2/44；含框架与修改后 index.html；SHA-256 见上 |
+| Packaging | `unzip -tq` 通过；IPA 约 320 KB；Info.plist 3.17.3/45；含框架与修改后 index.html；SHA-256 见上 |
 
 ### **没有验证**（必须知道）
 
 - **没有真 iPhone、iOS WKWebView 或真实 BLE 外设**。原作者的 binary 是 arm64 iphoneos，不能在本机 iOS Simulator 跑；无法验证真机 dlopen、代码签名、`WKScriptMessageHandlerWithReply` 回调线程、真实固件 HTTP API 的 Cookie/401 行为及蓝牙 BLE 实效。
 - 上方截图是 Chromium 模拟页面 + 模拟原生桥，不是实际 WKWebView。
-- **WiFi 通道是“BLE 连接之上的加速层”**：由于原版所有 UI 可用性以 `state.connected/apiReady`（来自 BLE）为准，本补丁**没有实现纯 WiFi、不连蓝牙就能解锁车控的 UI**。要保留原版所有功能，必须先像原版一样连接 BLE；连接后两者同时在线、普通 API 优先 WiFi。
+- **WiFi 通道是“BLE 连接之上的加速层”**：原版页面的 UI 可用性仍以 `state.connected/apiReady`（来自 BLE）为准，所以原版页面的车控必须先连 BLE。新增的「固件 WiFi 后台」iframe 是设备自己提供的页面，只依赖 WiFi，可以在没有 BLE 时单独访问（但原版页面车控仍需 BLE）。
 - `/api/state`、`/api/cmd`、扫描/连接/断开仍走 BLE（这是原版语义）；网络请求超时后的 BLE 回退可能让同一 POST 被重试一次，真机使用中需注意。
 - 原版二进制没有源代码，因此本补丁只能是二进制加动态库注入与方法 swizzle；升级原作者版本后补丁不保证直接可用。
-- 原版 `v4.0.07` Android 版本与本 3.17.1 iOS 版本的实现细节可能不同；本补丁不依赖 Android 版本行为。
+- 其它原版版本（Android v4.0.07、iOS v4.0.07 发布页中的交互预览）与本 3.17.1 iOS 版本的实现细节可能不同；本补丁不依赖这些版本。
 
 ## 归属
 
@@ -119,5 +139,5 @@ IPA 是**未签名**包。用 AltStore / Sideloadly / zsign 按自己的 Apple I
 - `src/P4WiFiBridge-Info.plist` — framework Info。
 - `scripts/patch_html.py`、`scripts/build_framework.sh`、`scripts/build_patched_ipa.sh`。
 - `tests/main.m`、`tests/injector_test.m`、`tests/page_smoke.py`。
-- `docs/patched-home.png`、`docs/patched-wifi-settings.png`。
-- `dist/P4CAN-v3.17.2-wifi-hybrid-unsigned.ipa`、`.sha256`。
+- `docs/patched-home.png`、`docs/patched-wifi-settings.png`、`docs/patched-web-features-card.png`、`docs/patched-firmware-dashboard.png`。
+- `dist/P4CAN-v3.17.3-wifi-hybrid-unsigned.ipa`、`.sha256`。
