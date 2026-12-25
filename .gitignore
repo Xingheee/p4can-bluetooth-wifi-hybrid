@@ -1,0 +1,5 @@
+build/
+dist/
+tests/page-smoke.png
+__pycache__/
+.DS_Store
